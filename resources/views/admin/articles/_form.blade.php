@@ -96,13 +96,39 @@
                 </x-adminlte-input>
 
                 <div class="mb-3">
+                    <label class="form-label">{{ __('Featured Image') }}</label>
+                    <div class="d-flex align-items-start gap-2">
+                        @if ($isEdit && $article->heroImage)
+                            <a href="{{ $article->heroImage->large_url }}" data-fancybox="article-images" data-caption="{{ $article->heroImage->caption }}" class="flex-shrink-0">
+                                <img src="{{ $article->heroImage->thumbnail_url }}" alt="" class="rounded border" style="height:80px; width:80px; object-fit:cover;">
+                            </a>
+                        @endif
+                        <input type="file" name="hero_image" class="form-control" accept="image/png,image/jpeg,image/webp">
+                    </div>
+                    <p class="form-text mb-0">
+                        {{ __('Optional. Shown on the article page between the title and the Introduction.') }}
+                        {{ __('Accepted formats:') }} {{ strtoupper(implode(', ', config("media.{$type}.formats"))) }}.
+                        {{ __('Max size:') }} {{ number_format(config("media.{$type}.max_size_kb") / 1024, 1) }} MB.
+                        @if ($isEdit && $article->heroImage)
+                            {{ __('Leave empty to keep the current image.') }}
+                        @endif
+                    </p>
+                    @if ($isEdit && $article->heroImage)
+                        <div class="form-check mt-1">
+                            <input type="checkbox" name="remove_hero_image" value="1" id="removeHeroImage" class="form-check-input">
+                            <label for="removeHeroImage" class="form-check-label">{{ __('Remove the current featured image') }}</label>
+                        </div>
+                    @endif
+                </div>
+
+                <div class="mb-3">
                     <label class="form-label">{{ __('Introduction') }} *</label>
                     <div class="quill-editor" data-quill-target="introduction" style="min-height:150px;">{!! old('introduction', $article->introduction) !!}</div>
                     <textarea name="introduction" class="d-none" data-quill-input>{{ old('introduction', $article->introduction) }}</textarea>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">{{ __('Featured Image') }} {{ $isEdit ? '' : '*' }}</label>
+                    <label class="form-label">{{ __('Introduction Image') }} {{ $isEdit ? '' : '*' }}</label>
                     <div class="d-flex align-items-start gap-2">
                         @if ($isEdit && $article->featuredImage)
                             <a href="{{ $article->featuredImage->large_url }}" data-fancybox="article-images" data-caption="{{ $article->featuredImage->caption }}" class="flex-shrink-0">

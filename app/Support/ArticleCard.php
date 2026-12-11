@@ -24,6 +24,7 @@ class ArticleCard
      *     date_label: string,
      *     image: ?string,
      *     thumbnail: ?string,
+     *     hero_image: ?string,
      *     slug: string,
      *     href: string,
      *     category_id: ?string,
@@ -51,6 +52,9 @@ class ArticleCard
             'date_label' => $article->created_at->format('j M Y'),
             'image' => $article->featuredImage?->large_url,
             'thumbnail' => $article->featuredImage?->thumbnail_url,
+            // Shown on the article page only (between the title and the
+            // Introduction) — the cards use the introduction image above.
+            'hero_image' => $article->relationLoaded('heroImage') ? $article->heroImage?->large_url : null,
             'slug' => $article->slug,
             'href' => $categorySlug === null ? '#' : route($articleRoute, ['category' => $categorySlug, 'article' => $article->slug]),
             'category_id' => $categorySlug,

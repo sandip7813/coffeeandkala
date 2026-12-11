@@ -160,6 +160,12 @@ abstract class AbstractArticleController extends Controller
                 $this->type(), $data['featured_image'], $user, Article::class, $article->id, 'featured',
             );
 
+            if (! empty($data['hero_image'])) {
+                $storeMediaFile->handleForMediable(
+                    $this->type(), $data['hero_image'], $user, Article::class, $article->id, 'hero',
+                );
+            }
+
             $syncArticleSections->handle($article, $data['sections'] ?? [], $data['faqs'] ?? [], $user);
 
             return $article;
@@ -191,7 +197,7 @@ abstract class AbstractArticleController extends Controller
      */
     private function editViewData(Article $article): array
     {
-        $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage');
+        $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'heroImage');
 
         $categories = Category::query()->ofType($this->categoryType())->active()->ordered()->get();
 
@@ -281,6 +287,23 @@ abstract class AbstractArticleController extends Controller
 
                 $storeMediaFile->handleForMediable(
                     $this->type(), $data['featured_image'], $user, Article::class, $article->id, 'featured',
+                );
+            }
+
+            // A new upload replaces the current featured image; ticking
+            // "Remove" without an upload just clears it (it's optional).
+            if (! empty($data['hero_image']) || ! empty($data['remove_hero_image'])) {
+                $existingHeroImage = $article->heroImage()->first();
+
+                if ($existingHeroImage) {
+                    $storeMediaFile->deleteFiles($existingHeroImage);
+                    $existingHeroImage->delete();
+                }
+            }
+
+            if (! empty($data['hero_image'])) {
+                $storeMediaFile->handleForMediable(
+                    $this->type(), $data['hero_image'], $user, Article::class, $article->id, 'hero',
                 );
             }
 
@@ -441,10 +464,10 @@ abstract class AbstractArticleController extends Controller
 
         abort_unless(auth()->user()?->can("delete-{$this->type()}"), 403);
 
-        $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'featuredImage');
+        $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'featuredImage', 'heroImage');
 
         DB::transaction(function () use ($article, $storeMediaFile) {
-            $images = collect([$article->featuredImage])
+            $images = collect([$article->featuredImage, $article->heroImage])
                 ->merge($article->sections->flatMap(fn ($section) => [$section->image, $section->videoCompanionImage])->filter())
                 ->merge($article->sections->flatMap(fn ($section) => $section->galleryImages))
                 ->filter();

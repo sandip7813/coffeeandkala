@@ -23,7 +23,7 @@ class ContentPreview
 {
     public static function savedArticle(Article $article): Article
     {
-        return $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'category', 'meta');
+        return $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'heroImage', 'category', 'meta');
     }
 
     /**
@@ -56,6 +56,8 @@ class ContentPreview
 
         $article->setRelation('category', $category);
         $article->setRelation('featuredImage', PreviewUploads::store($data['featured_image'] ?? null, $type) ?? $base?->featuredImage);
+        $article->setRelation('heroImage', PreviewUploads::store($data['hero_image'] ?? null, $type)
+            ?? (empty($data['remove_hero_image']) ? $base?->heroImage : null));
         $article->setRelation('sections', self::sectionsFromForm($data['sections'] ?? [], $type, $base));
         $article->setRelation('faqs', new Collection(
             collect($data['faqs'] ?? [])

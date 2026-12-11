@@ -139,11 +139,24 @@ class Article extends Model
     }
 
     /**
-     * The article's featured image.
+     * The article's introduction image — shown beside the Introduction on
+     * the article page, and used as the image on listing/search/home cards.
+     * Labelled "Introduction Image" in the admin; the 'featured' role name
+     * predates that label and is kept so existing uploads stay attached.
      */
     public function featuredImage(): MorphOne
     {
         return $this->morphOne(MediaFile::class, 'mediable')->where('role', 'featured');
+    }
+
+    /**
+     * The article's optional featured image — labelled "Featured Image" in
+     * the admin, and shown full width on the article page between the
+     * title and the Introduction.
+     */
+    public function heroImage(): MorphOne
+    {
+        return $this->morphOne(MediaFile::class, 'mediable')->where('role', 'hero');
     }
 
     /**

@@ -50,6 +50,9 @@ abstract class UpdateArticleRequest extends FormRequest
             ],
             'introduction' => ['required', 'string'],
             'featured_image' => ['nullable', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
+            // Optional — shown between the title and the Introduction.
+            'hero_image' => ['nullable', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
+            'remove_hero_image' => ['nullable', 'boolean'],
             'editors_note' => ['required', 'string'],
             'authors_note' => ['required', 'string'],
 

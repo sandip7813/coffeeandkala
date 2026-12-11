@@ -811,3 +811,72 @@ test('the sidebar shows a pending-approval badge only to users who can approve f
     $response->assertSee('2');
     $response->assertSee(route('admin.features.index'), false);
 });
+
+test('the featured image is optional, and is stored separately from the introduction image when uploaded', function () {
+    $user = userWithPermission(['view-features', 'create-features']);
+    $category = Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $this->actingAs($user)
+        ->post(route('admin.features.store'), validFeatureArticlePayload($category->id, ['title' => 'Without Featured Image']))
+        ->assertSessionHasNoErrors();
+
+    expect(Article::where('title', 'Without Featured Image')->firstOrFail()->heroImage)->toBeNull();
+
+    $this->actingAs($user)->post(route('admin.features.store'), validFeatureArticlePayload($category->id, [
+        'title' => 'With Featured Image',
+        'hero_image' => UploadedFile::fake()->image('hero.jpg', 1600, 900),
+    ]))->assertSessionHasNoErrors();
+
+    $article = Article::where('title', 'With Featured Image')->firstOrFail();
+
+    expect($article->heroImage)->not->toBeNull()
+        ->and($article->featuredImage)->not->toBeNull()
+        ->and($article->heroImage->id)->not->toBe($article->featuredImage->id);
+});
+
+test('editing an article can replace or remove its featured image without touching the introduction image', function () {
+    $user = userWithPermission(['view-features', 'create-features', 'edit-features']);
+    $category = Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $this->actingAs($user)->post(route('admin.features.store'), validFeatureArticlePayload($category->id, [
+        'hero_image' => UploadedFile::fake()->image('hero.jpg', 1600, 900),
+    ]));
+    $article = Article::where('title', 'Letters from the Coast')->firstOrFail();
+    $originalHeroImage = $article->heroImage()->firstOrFail();
+    $introductionImage = $article->featuredImage()->firstOrFail();
+
+    $payload = validFeatureArticlePayload($category->id, ['sections' => [], 'hero_image' => UploadedFile::fake()->image('new-hero.jpg')]);
+    unset($payload['featured_image']);
+
+    $this->actingAs($user)->put(route('admin.features.update', $article), $payload)->assertSessionHasNoErrors();
+
+    $replacementHeroImage = $article->heroImage()->firstOrFail();
+    expect($replacementHeroImage->id)->not->toBe($originalHeroImage->id);
+    $this->assertDatabaseMissing('media_files', ['id' => $originalHeroImage->id]);
+    Storage::disk('public')->assertMissing($originalHeroImage->original_path);
+
+    $payload = validFeatureArticlePayload($category->id, ['sections' => [], 'remove_hero_image' => '1']);
+    unset($payload['featured_image']);
+
+    $this->actingAs($user)->put(route('admin.features.update', $article), $payload)->assertSessionHasNoErrors();
+
+    expect($article->heroImage()->first())->toBeNull();
+    $this->assertDatabaseMissing('media_files', ['id' => $replacementHeroImage->id]);
+    $this->assertDatabaseHas('media_files', ['id' => $introductionImage->id]);
+});
+
+test('deleting an article also deletes its featured image', function () {
+    $user = userWithPermission(['view-features', 'create-features', 'delete-features']);
+    $category = Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $this->actingAs($user)->post(route('admin.features.store'), validFeatureArticlePayload($category->id, [
+        'hero_image' => UploadedFile::fake()->image('hero.jpg'),
+    ]));
+    $article = Article::where('title', 'Letters from the Coast')->firstOrFail();
+    $heroImage = $article->heroImage()->firstOrFail();
+
+    $this->actingAs($user)->delete(route('admin.features.destroy', $article));
+
+    $this->assertDatabaseMissing('media_files', ['id' => $heroImage->id]);
+    Storage::disk('public')->assertMissing($heroImage->original_path);
+});

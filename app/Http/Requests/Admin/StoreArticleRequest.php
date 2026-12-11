@@ -44,6 +44,8 @@ abstract class StoreArticleRequest extends FormRequest
             ],
             'introduction' => ['required', 'string'],
             'featured_image' => ['required', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
+            // Optional — shown between the title and the Introduction.
+            'hero_image' => ['nullable', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
             'editors_note' => ['required', 'string'],
             'authors_note' => ['required', 'string'],
 

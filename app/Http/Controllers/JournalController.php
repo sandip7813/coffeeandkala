@@ -68,7 +68,7 @@ class JournalController extends Controller
             ->active()
             ->where('category_id', $categoryModel->id)
             ->where('slug', $article)
-            ->with('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'category')
+            ->with('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'heroImage', 'category')
             ->first();
 
         if ($articleModel === null && $categoryModel !== null) {
@@ -89,7 +89,7 @@ class JournalController extends Controller
      * The entry detail page for $articleModel — used by the public route
      * above and by admin previews (see Admin\ArticlePreviewController),
      * which may pass an unsaved, in-memory Article built from the edit form.
-     * Expects the article's category, featuredImage, sections (with their
+     * Expects the article's category, featuredImage, heroImage, sections (with their
      * images) and faqs to be loaded/set.
      */
     public function renderArticle(Article $articleModel, ?Meta $meta): View

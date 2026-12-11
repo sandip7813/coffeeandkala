@@ -24,7 +24,19 @@
                 @include('frontend.partials.article.title-mast')
             </div>
 
-            {{-- Introduction, paired with the article's featured image —
+            {{-- Optional featured image, between the title and the
+                 Introduction. --}}
+            @if (filled($article['hero_image'] ?? null))
+                <div class="article-band">
+                    <figure class="article-hero-media">
+                        <a href="{{ $article['hero_image'] }}" data-fancybox="article-hero">
+                            <img src="{{ $article['hero_image'] }}" alt="{{ $article['title'] }}">
+                        </a>
+                    </figure>
+                </div>
+            @endif
+
+            {{-- Introduction, paired with the article's introduction image —
                  above and outside the sidebar row, so the sidebar (Explore
                  the Sections / Recently Published) sits below this section
                  rather than beside it. --}}

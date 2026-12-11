@@ -4,6 +4,7 @@ use App\Models\Article;
 use App\Models\ArticleFaq;
 use App\Models\ArticleSection;
 use App\Models\Category;
+use App\Models\MediaFile;
 
 test('a feature article detail page returns a successful response', function () {
     $category = Category::query()->ofType(Category::TYPE_FEATURE)->where('slug', 'on-a-budget')->firstOrFail();
@@ -208,4 +209,22 @@ test('a FAQ answer\'s line breaks are preserved as <br> tags', function () {
 
     $response->assertSuccessful();
     $response->assertSee("First line.<br />\nSecond line.", false);
+});
+
+test('the featured image shows between the title and the introduction only when one is set', function () {
+    $category = Category::query()->ofType(Category::TYPE_FEATURE)->where('slug', 'on-a-budget')->firstOrFail();
+    $article = Article::factory()->feature()->active()->create(['category_id' => $category->id, 'title' => 'Hero Test Article']);
+    $url = route('features.article', ['category' => 'on-a-budget', 'article' => $article->slug]);
+
+    $this->get($url)->assertSuccessful()->assertDontSee('article-hero-media', false);
+
+    $heroImage = MediaFile::factory()->ofType(Article::TYPE_FEATURE)->create([
+        'mediable_type' => Article::class,
+        'mediable_id' => $article->id,
+        'role' => 'hero',
+    ]);
+
+    $this->get($url)
+        ->assertSuccessful()
+        ->assertSeeInOrder(['article-title', 'article-hero-media', e($heroImage->large_url), 'id="introduction"'], false);
 });
