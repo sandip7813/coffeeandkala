@@ -543,3 +543,47 @@ a:focus {
 .register-box .card-outline.card-primary {
     border-top-color: var(--ck-espresso-dark);
 }
+
+/* Quill "Button" tool (admin-articles.js): show a button link inside the
+   editor as a button, so it reads differently from a plain link. */
+.ql-editor a.ql-button-link {
+    display: inline-block;
+    padding: 0.2em 0.9em;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 0.85em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+}
+
+/* Quill "Highlight box" tool (admin-articles.js): show each box inside the
+   editor as a tinted, left-ruled panel, so it's clear which lines are in
+   it. The frontend has its own styling (article.css). */
+.ql-editor .ql-highlight-box {
+    margin: 0.75em 0;
+    padding: 0.75em 1em;
+    border-left: 4px solid #8b5e3c;
+    border-radius: 6px;
+    background: rgba(139, 94, 60, 0.09);
+}
+
+/* Quill "Source" tool (admin-articles.js): the HTML view that stands in for
+   the editor, joined to the toolbar like the editor itself is; the other
+   tools are dimmed and disabled while it's open. */
+.ql-source-editor {
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    font-family: SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    resize: vertical;
+}
+
+.ql-toolbar.ql-source-mode .ql-formats > :not(.ql-source) {
+    opacity: 0.35;
+    pointer-events: none;
+}

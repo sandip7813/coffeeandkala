@@ -25,6 +25,9 @@
 .article-theme--features.features-theme--coffee-classics {
     --art-wall: rgba(243, 235, 225, 0.08);
     --art-paper: rgba(243, 235, 225, 0.05);
+    /* Text on an ink-filled surface (the call-to-action buttons) — dark
+       here, since this theme's ink is light. */
+    --art-on-ink: #1f1814;
 }
 
 /* Same root cause, different spot: the pager's round "back to chapter"
@@ -453,7 +456,7 @@
 }
 
 .article-intro p {
-    margin: 0 0 1.1em;
+    margin: 0 0 0.5em;
     color: var(--art-ink);
 }
 
@@ -875,6 +878,128 @@
     font-family: 'Amiri', var(--font-serif) !important;
 }
 
+/* A section's booking/visit links ("Book Now", "Visit Website", …) — a
+   box of their own after the section's text and media, framed like the
+   page's other cards (TOC, Editor's Note), spanning the section's full
+   width even when the section itself is a two-column grid. The buttons
+   share the content Button tool's style below. */
+.article-section-links {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 14px;
+    margin-top: clamp(20px, 2.6vw, 28px);
+    padding: clamp(16px, 2.2vw, 22px) clamp(18px, 2.6vw, 28px);
+    background: color-mix(in srgb, var(--art-wall) 70%, transparent);
+    border: 1px solid color-mix(in srgb, var(--art-ink) 12%, transparent);
+    border-radius: 10px;
+}
+
+.article-section-links .article-section-link-button {
+    margin: 0;
+}
+
+/* Highlight boxes — set apart from the main text with the content
+   editor's "Highlight box" tool (admin-articles.js), for supplementary
+   information. Marked by data-highlight-box (classes are stripped from
+   admin content — see HtmlSanitizer); each can hold several paragraphs.
+   A softly tinted card in the theme's accent with a coloured left rule —
+   tinted against the theme's paper, so it also holds up on the dark
+   Coffee & Classics theme. */
+.article-section-content [data-highlight-box] {
+    margin: 1.4em 0;
+    padding: clamp(16px, 2.2vw, 22px) clamp(18px, 2.6vw, 26px);
+    background: color-mix(in srgb, var(--art-accent) 9%, var(--art-paper));
+    border: 1px solid color-mix(in srgb, var(--art-accent) 26%, transparent);
+    border-left: 4px solid var(--art-accent);
+    border-radius: 10px;
+    box-shadow: 0 14px 30px -26px rgba(0, 0, 0, 0.45);
+}
+
+.article-section-content [data-highlight-box] p {
+    margin: 0 0 0.5em;
+}
+
+.article-section-content [data-highlight-box] p:last-child {
+    margin-bottom: 0;
+}
+
+/* Call-to-action buttons — added with the content editor's Button tool
+   (admin-articles.js; marked by data-content-button, since classes are
+   stripped from admin content — see HtmlSanitizer) and a section's
+   booking/visit links box. They always open in a new tab, hinted by the ↗.
+
+   A solid pill in the theme's ink colour with light text, a fine
+   accent-coloured pinstripe set just inside the edge, and a soft shadow.
+   On hover/focus the fill only warms slightly towards the accent —
+   everything else stays put. Built from ink rather than the accent as a
+   fill, since several themes' accents are light golds where white text
+   wouldn't read; the dark Coffee & Classics theme sets its own
+   --art-on-ink above. */
+.article-section-content a[data-content-button],
+.article-section-link-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75em;
+    margin: 0.35em 0;
+    padding: 14px 28px;
+    border: 1px solid var(--art-ink);
+    border-radius: 999px;
+    background: var(--art-ink);
+    color: var(--art-on-ink, #fbf7f1);
+    box-shadow:
+        inset 0 0 0 3px var(--art-ink),
+        inset 0 0 0 4px color-mix(in srgb, var(--art-accent) 80%, transparent),
+        0 12px 24px -16px rgba(0, 0, 0, 0.6);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition:
+        background-color 0.25s ease,
+        border-color 0.25s ease,
+        color 0.25s ease,
+        box-shadow 0.25s ease,
+        transform 0.25s ease;
+}
+
+.article-section-content a[data-content-button]::after,
+.article-section-link-button::after {
+    content: '\2197';
+    font-size: 1.2em;
+    letter-spacing: 0;
+    color: color-mix(in srgb, var(--art-accent) 70%, var(--art-on-ink, #fbf7f1));
+    transition: transform 0.25s ease, color 0.25s ease;
+}
+
+.article-section-content a[data-content-button]:hover,
+.article-section-content a[data-content-button]:focus-visible,
+.article-section-link-button:hover,
+.article-section-link-button:focus-visible {
+    --cta-hover-fill: color-mix(in srgb, var(--art-ink) 62%, var(--art-accent));
+    background: var(--cta-hover-fill);
+    border-color: var(--cta-hover-fill);
+    box-shadow:
+        inset 0 0 0 3px var(--cta-hover-fill),
+        inset 0 0 0 4px color-mix(in srgb, var(--art-accent) 80%, transparent),
+        0 12px 24px -16px rgba(0, 0, 0, 0.6);
+}
+
+.article-section-content a[data-content-button]:focus-visible,
+.article-section-link-button:focus-visible {
+    outline: 2px solid var(--art-accent);
+    outline-offset: 3px;
+}
+
+.article-section-content a[data-content-button]:active,
+.article-section-link-button:active {
+    transform: translateY(0);
+}
+
 .article-section-content h1,
 .article-section-content h2,
 .article-section-content h3,
@@ -904,7 +1029,7 @@
 }
 
 .article-section-content p {
-    margin: 0 0 1em;
+    margin: 0 0 0.5em;
     /* Matches .article-intro's font-size exactly. */
     font-size: clamp(16px, 1.7vw, 18px);
     line-height: 1.8;
@@ -930,7 +1055,7 @@
 .article-editors-note-body ol,
 .article-authors-note-body ul,
 .article-authors-note-body ol {
-    margin: 0 0 1em;
+    margin: 0 0 0.5em;
     padding-left: 1.6em;
 }
 
@@ -1097,11 +1222,28 @@
 }
 
 /* Stacked: image on top, text below — no fixed aspect-ratio, so the image
-   shows at its own natural proportions instead of being letterboxed. */
+   shows at its own natural proportions instead of being letterboxed.
+   Sized like a single photo in the article's own gallery
+   (.article-gallery--count-1 below): at most 60% of the screen wide and
+   560px tall; on phones full width and at most 480px tall. */
 .article-section--image-top .article-section-media {
     width: fit-content;
-    max-width: 900px;
+    max-width: min(100%, 60vw);
     margin: 0 auto clamp(18px, 2.6vw, 26px);
+}
+
+.article-section--image-top .article-section-media img {
+    max-height: 560px;
+}
+
+@media (max-width: 720px) {
+    .article-section--image-top .article-section-media {
+        max-width: 100%;
+    }
+
+    .article-section--image-top .article-section-media img {
+        max-height: 480px;
+    }
 }
 
 /* Video sections reuse the same two-column grid as image-left/right —
@@ -1310,17 +1452,110 @@
     border-radius: 3px;
 }
 
+/* The article's own gallery, between the Introduction card and the Table
+   of Contents/Editor's Note — the section gallery's framed tiles, laid out
+   so every photo is capped by a max height (and its share of the row's
+   width) and keeps its own proportions. A portrait beside a landscape no
+   longer towers over it, and nothing is cropped (the full image is one
+   click away in the lightbox). Frames shrink to fit their photo. Fewer
+   photos show larger; 4 or more sit up to 4 to a row. */
+.article-gallery {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    margin: 0 0 clamp(48px, 6vw, 72px);
+}
+
+.article-gallery .article-section-gallery-item {
+    flex: 0 1 auto;
+    width: fit-content;
+    max-width: calc((100% - 54px) / 4);
+}
+
+.article-gallery .article-section-gallery-item img {
+    width: auto;
+    max-width: 100%;
+    max-height: 280px;
+}
+
+.article-gallery--count-1 .article-section-gallery-item {
+    max-width: min(100%, 60vw);
+}
+
+.article-gallery--count-1 .article-section-gallery-item img {
+    max-height: 560px;
+}
+
+.article-gallery--count-2 .article-section-gallery-item {
+    max-width: calc((100% - 18px) / 2);
+}
+
+.article-gallery--count-2 .article-section-gallery-item img {
+    max-height: 420px;
+}
+
+.article-gallery--count-3 .article-section-gallery-item {
+    max-width: calc((100% - 36px) / 3);
+}
+
+.article-gallery--count-3 .article-section-gallery-item img {
+    max-height: 340px;
+}
+
+/* Tablets: 4 or more drop to 2 to a row. */
+@media (max-width: 960px) {
+    .article-gallery:not(.article-gallery--count-1, .article-gallery--count-2, .article-gallery--count-3) .article-section-gallery-item {
+        max-width: calc((100% - 18px) / 2);
+    }
+}
+
+/* On phones, photos stack full width — a single photo too, instead of
+   shrinking to 60% of an already narrow screen — each still capped in
+   height so a portrait doesn't run far down the page. */
+@media (max-width: 720px) {
+    .article-gallery .article-section-gallery-item,
+    .article-gallery--count-1 .article-section-gallery-item,
+    .article-gallery--count-2 .article-section-gallery-item,
+    .article-gallery--count-3 .article-section-gallery-item {
+        max-width: 100%;
+    }
+
+    .article-gallery .article-section-gallery-item img,
+    .article-gallery--count-1 .article-section-gallery-item img,
+    .article-gallery--count-2 .article-section-gallery-item img,
+    .article-gallery--count-3 .article-section-gallery-item img {
+        max-height: 480px;
+    }
+}
+
 /* Editor's/Author's Note now render admin-authored rich text (real <p>
    tags from the WYSIWYG editor) instead of a single hand-wrapped paragraph
    — reset their inner spacing to match the original single-paragraph look. */
 .article-editors-note-body p,
 .article-authors-note-body p {
-    margin: 0 0 1em;
+    margin: 0 0 0.5em;
 }
 
 .article-editors-note-body p:last-child,
 .article-authors-note-body p:last-child {
     margin-bottom: 0;
+}
+
+/* Paragraph spacing in admin-written text. Every Enter in the editor
+   starts a new <p>, and the editor itself shows them with no gap — so the
+   paragraph margins above are kept small (0.5em) to stay close to what the
+   admin sees. A deliberately blank line (Enter twice — an empty
+   <p><br></p>) becomes one small, consistent gap rather than a whole empty
+   line on top of two margins. */
+.article-intro p:has(> br:only-child),
+.article-section-content p:has(> br:only-child),
+.article-editors-note-body p:has(> br:only-child),
+.article-authors-note-body p:has(> br:only-child) {
+    height: 0.6em;
+    margin: 0;
+    overflow: hidden;
 }
 
 /* ─── FAQ accordion ─── */
@@ -1361,7 +1596,7 @@
     border: 0;
     text-align: left;
     font-family: 'Amiri', var(--font-serif);
-    font-weight: 600;
+    font-weight: 400;
     font-size: clamp(18px, 2vw, 21px);
     color: var(--art-ink);
 }

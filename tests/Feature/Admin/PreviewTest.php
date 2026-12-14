@@ -2,6 +2,7 @@
 
 use App\Models\Article;
 use App\Models\Category;
+use App\Models\MediaFile;
 use App\Models\Poem;
 use App\Models\User;
 use App\Support\Preview\PreviewUploads;
@@ -232,4 +233,30 @@ test('old preview images are pruned, recent ones kept', function () {
     $this->artisan('previews:prune')->assertSuccessful();
 
     expect($disk->files(PreviewUploads::DIRECTORY))->toBe([PreviewUploads::DIRECTORY.'/new.jpg']);
+});
+
+test('the article gallery shows in a form preview, with unsaved caption edits and removals', function () {
+    $article = previewJournal(['status' => Article::STATUS_ACTIVE]);
+    $kept = MediaFile::factory()->ofType(Article::TYPE_JOURNAL)->create([
+        'mediable_type' => Article::class, 'mediable_id' => $article->id, 'role' => 'gallery', 'caption' => 'Saved caption', 'sort_order' => 0,
+    ]);
+    $removed = MediaFile::factory()->ofType(Article::TYPE_JOURNAL)->create([
+        'mediable_type' => Article::class, 'mediable_id' => $article->id, 'role' => 'gallery', 'caption' => 'Removed caption', 'sort_order' => 1,
+    ]);
+
+    $this->actingAs(User::factory()->superAdmin()->create())
+        ->put(route('admin.journals.preview.form', $article), [
+            'category_id' => $article->category_id,
+            'title' => $article->title,
+            'introduction' => $article->introduction,
+            'editors_note' => $article->editors_note,
+            'authors_note' => $article->authors_note,
+            'gallery' => [['id' => $kept->id, 'caption' => 'Edited caption']],
+        ])
+        ->assertOk()
+        ->assertSee('data-caption="Edited caption"', false)
+        ->assertDontSee('Removed caption');
+
+    expect($kept->fresh()->caption)->toBe('Saved caption');
+    expect($removed->fresh())->not->toBeNull();
 });

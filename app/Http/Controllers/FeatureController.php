@@ -71,7 +71,7 @@ class FeatureController extends Controller
             ->active()
             ->where('category_id', $categoryModel->id)
             ->where('slug', $article)
-            ->with('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'heroImage', 'category')
+            ->with('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'heroImage', 'galleryImages', 'category')
             ->first();
 
         if ($articleModel === null && $categoryModel !== null) {
@@ -92,7 +92,7 @@ class FeatureController extends Controller
      * The article detail page for $articleModel — used by the public route
      * above and by admin previews (see Admin\ArticlePreviewController),
      * which may pass an unsaved, in-memory Article built from the edit form.
-     * Expects the article's category, featuredImage, heroImage, sections (with their
+     * Expects the article's category, featuredImage, heroImage, galleryImages, sections (with their
      * images) and faqs to be loaded/set.
      */
     public function renderArticle(Article $articleModel, ?Meta $meta): View

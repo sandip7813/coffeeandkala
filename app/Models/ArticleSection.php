@@ -57,6 +57,32 @@ class ArticleSection extends Model
     public const DEFAULT_SUBTITLE_LEVEL = 'h3';
 
     /**
+     * Cleans a section's submitted booking/visit links into what's stored:
+     * rows with both a label and an http(s) URL, trimmed, in order — blank
+     * or incomplete rows (an abandoned "Add Link") are dropped. Null when
+     * none remain. Validation already rejects incomplete rows on save; this
+     * also guards the unvalidated admin preview.
+     *
+     * @return list<array{label: string, url: string}>|null
+     */
+    public static function normalizeLinks(mixed $links): ?array
+    {
+        $normalized = collect(is_array($links) ? $links : [])
+            ->filter(fn (mixed $link): bool => is_array($link))
+            ->map(fn (array $link): array => [
+                'label' => trim((string) ($link['label'] ?? '')),
+                'url' => trim((string) ($link['url'] ?? '')),
+            ])
+            ->filter(fn (array $link): bool => $link['label'] !== ''
+                && preg_match('#^https?://#i', $link['url']) === 1
+                && filter_var($link['url'], FILTER_VALIDATE_URL) !== false)
+            ->values()
+            ->all();
+
+        return $normalized === [] ? null : $normalized;
+    }
+
+    /**
      * $level if it's one of HEADING_LEVELS, else $default.
      */
     public static function headingLevel(mixed $level, string $default): string
@@ -73,6 +99,7 @@ class ArticleSection extends Model
         'subtitle_level',
         'media_type',
         'content',
+        'links',
         'image_position',
         'content_position',
         'youtube_url',
@@ -86,6 +113,7 @@ class ArticleSection extends Model
         return [
             'sort_order' => 'integer',
             'is_active' => 'boolean',
+            'links' => 'array',
         ];
     }
 

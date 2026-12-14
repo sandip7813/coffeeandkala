@@ -243,6 +243,32 @@
             <textarea name="sections[{{ $index }}][content]" class="d-none" data-quill-input>{{ old("sections.{$index}.content", $section->content ?? '') }}</textarea>
         </div>
 
+        {{-- Booking / Visit Links — kept out of the Content text, shown as
+             buttons in their own box at the end of the section. --}}
+        @php
+            $sectionLinks = old("sections.{$index}.links", $section->links ?? []);
+        @endphp
+        <div class="mb-3 p-3 border rounded bg-light" data-section-links>
+            <label class="form-label mb-1">{{ __('Booking / Visit Links') }} <span class="text-muted small">{{ __('(optional)') }}</span></label>
+            <p class="form-text mt-0 mb-2">
+                <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ __('For links like Book Now, Visit Website or Make a Reservation. Shown as buttons in a separate box at the end of this section, each opening in a new tab.') }}
+            </p>
+
+            <div data-section-link-rows>
+                @foreach (is_array($sectionLinks) ? $sectionLinks : [] as $linkIndex => $link)
+                    @include('admin.articles._section_link_fields', ['sectionIndex' => $index, 'linkIndex' => $linkIndex, 'link' => $link])
+                @endforeach
+            </div>
+
+            <button type="button" class="btn btn-sm btn-outline-primary" data-add-section-link>
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> {{ __('Add Link') }}
+            </button>
+
+            <template data-section-link-template>
+                @include('admin.articles._section_link_fields', ['sectionIndex' => $index, 'linkIndex' => '__LINK__', 'link' => []])
+            </template>
+        </div>
+
         </div>{{-- /.collapse --}}
     </div>
 </div>

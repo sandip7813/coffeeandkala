@@ -49,7 +49,7 @@ class ArticleIndex
             [
                 'name' => 'Journal',
                 'href' => route('journal'),
-                'icon' => 'fa-feather',
+                'icon' => 'fa-compass',
                 'is_current_branch' => collect($journal)->contains('is_current', true),
                 'children' => $journal,
             ],

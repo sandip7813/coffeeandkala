@@ -122,4 +122,14 @@
             </div>
         @endif
     </div>
+
+    {{-- Booking/visit links — their own box, separate from the section's
+         text, spanning the full section width whatever its layout. --}}
+    @if (! empty($section['links']))
+        <div class="article-section-links" aria-label="Links for {{ $section['heading'] ?: 'this section' }}">
+            @foreach ($section['links'] as $link)
+                <a href="{{ $link['url'] }}" target="_blank" rel="noopener noreferrer" class="article-section-link-button">{{ $link['label'] }}</a>
+            @endforeach
+        </div>
+    @endif
 </section>

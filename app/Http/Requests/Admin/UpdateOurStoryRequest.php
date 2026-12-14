@@ -40,6 +40,10 @@ class UpdateOurStoryRequest extends FormRequest
             'sections.*.media_type' => ['nullable', 'in:image,video,gallery'],
             'sections.*.is_active' => ['nullable', 'boolean'],
             'sections.*.content' => ['nullable', 'string'],
+            // Optional booking/visit links, each a label + http(s) URL.
+            'sections.*.links' => ['nullable', 'array'],
+            'sections.*.links.*.label' => ['nullable', 'string', 'max:60', 'required_with:sections.*.links.*.url'],
+            'sections.*.links.*.url' => ['nullable', 'string', 'max:2048', 'url:http,https', 'required_with:sections.*.links.*.label'],
             'sections.*.image_position' => ['nullable', 'in:left,right,center'],
             'sections.*.content_position' => ['nullable', 'in:beside,standalone'],
             'sections.*.image' => ['nullable', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],

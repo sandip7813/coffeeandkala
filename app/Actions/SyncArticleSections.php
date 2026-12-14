@@ -6,6 +6,7 @@ use App\Models\Article;
 use App\Models\ArticleSection;
 use App\Models\MediaFile;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\UploadedFile;
 
 /**
@@ -33,6 +34,17 @@ class SyncArticleSections
     }
 
     /**
+     * Syncs the article's own optional image gallery (shown after the
+     * Introduction) — same slot format and rules as a section's gallery.
+     *
+     * @param  list<array<string, mixed>>  $slots
+     */
+    public function syncArticleGallery(Article $article, array $slots, User $user): void
+    {
+        $this->syncGallery($article->galleryImages(), Article::class, $article->id, $slots, $user, $article->type);
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $sectionsData
      */
     private function syncSections(Article $article, array $sectionsData, User $user): void
@@ -57,6 +69,7 @@ class SyncArticleSections
                 'subtitle_level' => ArticleSection::headingLevel($data['subtitle_level'] ?? null, ArticleSection::DEFAULT_SUBTITLE_LEVEL),
                 'media_type' => $data['media_type'] ?? null,
                 'content' => $data['content'] ?? null,
+                'links' => ArticleSection::normalizeLinks($data['links'] ?? null),
                 // The column is NOT NULL (default 'none') — 'none' is no
                 // longer offered in the UI (media_type governs whether an
                 // image applies at all) but stays the internal "no image"
@@ -77,7 +90,7 @@ class SyncArticleSections
                 : $article->sections()->create($attributes);
 
             $this->syncSectionImage($section, $data, $user, $article->type);
-            $this->syncSectionGallery($section, $data, $user, $article->type);
+            $this->syncGallery($section->galleryImages(), ArticleSection::class, $section->id, $data['gallery'] ?? [], $user, $article->type);
             $this->syncVideoCompanionImage($section, $data, $user, $article->type);
         }
     }
@@ -153,16 +166,16 @@ class SyncArticleSections
      * an id nor an image is an abandoned "Add Image" click and is silently
      * skipped rather than treated as an error.
      *
-     * @param  array<string, mixed>  $data
+     * Used for both a section's gallery and the article's own gallery.
+     *
+     * @param  MorphMany<MediaFile, ArticleSection|Article>  $galleryImages
+     * @param  list<array<string, mixed>>  $slots
      */
-    private function syncSectionGallery(ArticleSection $section, array $data, User $user, string $type): void
+    private function syncGallery(MorphMany $galleryImages, string $mediableType, int $mediableId, array $slots, User $user, string $type): void
     {
-        /** @var list<array<string, mixed>> $slots */
-        $slots = $data['gallery'] ?? [];
-
         $keepIds = collect($slots)->pluck('id')->filter()->all();
 
-        $section->galleryImages()
+        (clone $galleryImages)
             ->whereNotIn('id', $keepIds ?: [0])
             ->get()
             ->each(function (MediaFile $mediaFile): void {
@@ -176,7 +189,7 @@ class SyncArticleSections
             $caption = $slot['caption'] ?? '';
 
             $existing = ! empty($slot['id'])
-                ? $section->galleryImages()->whereKey($slot['id'])->first()
+                ? (clone $galleryImages)->whereKey($slot['id'])->first()
                 : null;
 
             if ($existing) {
@@ -184,7 +197,7 @@ class SyncArticleSections
                     $this->storeMediaFile->deleteFiles($existing);
                     $existing->delete();
                     $this->storeMediaFile->handleForMediable(
-                        $type, $image, $user, ArticleSection::class, $section->id, 'gallery', $index, $caption,
+                        $type, $image, $user, $mediableType, $mediableId, 'gallery', $index, $caption,
                     );
                 } else {
                     $existing->update(['caption' => $caption, 'sort_order' => $index]);
@@ -195,7 +208,7 @@ class SyncArticleSections
 
             if ($image) {
                 $this->storeMediaFile->handleForMediable(
-                    $type, $image, $user, ArticleSection::class, $section->id, 'gallery', $index, $caption,
+                    $type, $image, $user, $mediableType, $mediableId, 'gallery', $index, $caption,
                 );
             }
         }

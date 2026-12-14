@@ -2,7 +2,7 @@
     Shared Features/Journals article form (create + edit). Expects: $type
     ('features'|'journals'), $article (Article, new for create — with
     sections.image/sections.galleryImages/sections.videoCompanionImage/
-    faqs/featuredImage eager loaded for edit), $categories.
+    faqs/featuredImage/heroImage/galleryImages eager loaded for edit), $categories.
 
     The Essentials tab is mandatory; the Content tab (sections) and FAQs are
     entirely optional — an article's body can be filled in later. Each
@@ -103,7 +103,10 @@
                                 <img src="{{ $article->heroImage->thumbnail_url }}" alt="" class="rounded border" style="height:80px; width:80px; object-fit:cover;">
                             </a>
                         @endif
-                        <input type="file" name="hero_image" class="form-control" accept="image/png,image/jpeg,image/webp">
+                        <div class="flex-grow-1">
+                            <input type="file" name="hero_image" class="form-control" accept="image/png,image/jpeg,image/webp" data-image-input data-max-kb="{{ config("media.{$type}.max_size_kb") }}" data-formats="{{ implode(',', config("media.{$type}.formats")) }}">
+                            <p class="form-text mb-0 small text-danger d-none" data-image-error></p>
+                        </div>
                     </div>
                     <p class="form-text mb-0">
                         {{ __('Optional. Shown on the article page between the title and the Introduction.') }}
@@ -135,7 +138,10 @@
                                 <img src="{{ $article->featuredImage->thumbnail_url }}" alt="" class="rounded border" style="height:80px; width:80px; object-fit:cover;">
                             </a>
                         @endif
-                        <input type="file" name="featured_image" class="form-control" accept="image/png,image/jpeg,image/webp" @unless ($isEdit) required @endunless>
+                        <div class="flex-grow-1">
+                            <input type="file" name="featured_image" class="form-control" accept="image/png,image/jpeg,image/webp" data-image-input data-max-kb="{{ config("media.{$type}.max_size_kb") }}" data-formats="{{ implode(',', config("media.{$type}.formats")) }}" @unless ($isEdit) required @endunless>
+                            <p class="form-text mb-0 small text-danger d-none" data-image-error></p>
+                        </div>
                     </div>
                     <p class="form-text mb-0">
                         {{ __('Accepted formats:') }} {{ strtoupper(implode(', ', config("media.{$type}.formats"))) }}.
@@ -143,6 +149,34 @@
                         @if ($isEdit)
                             {{ __('Leave empty to keep the current image.') }}
                         @endif
+                    </p>
+                </div>
+
+                {{-- Optional article gallery — same slots/JS as a section's
+                     Gallery Images (wired by wireGalleryBlock). --}}
+                <div class="mb-3" data-article-gallery>
+                    <label class="form-label">{{ __('Image Gallery') }} <span class="text-muted small">{{ __('(optional, up to 4 new images per save)') }}</span></label>
+                    <p class="form-text mt-0 mb-2">
+                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ __("Shown on the article page after the Introduction and before the Editor's Note.") }}
+                    </p>
+
+                    <div data-gallery-slots>
+                        @foreach ($article->galleryImages as $slotIndex => $galleryImage)
+                            @include('admin.articles._gallery_image_fields', ['galleryField' => 'gallery', 'slotIndex' => $slotIndex, 'galleryImage' => $galleryImage, 'type' => $type])
+                        @endforeach
+                    </div>
+
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-add-gallery-slot>
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> {{ __('Add Image') }}
+                    </button>
+
+                    <template data-gallery-slot-template>
+                        @include('admin.articles._gallery_image_fields', ['galleryField' => 'gallery', 'slotIndex' => '__SLOT__', 'galleryImage' => null, 'type' => $type])
+                    </template>
+
+                    <p class="form-text mb-0">
+                        {{ __('Accepted formats:') }} {{ strtoupper(implode(', ', config("media.{$type}.formats"))) }}.
+                        {{ __('Max size:') }} {{ number_format(config("media.{$type}.max_size_kb") / 1024, 1) }} MB {{ __('each.') }}
                     </p>
                 </div>
 

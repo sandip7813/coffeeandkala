@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Support\Str;
 
@@ -157,6 +158,19 @@ class Article extends Model
     public function heroImage(): MorphOne
     {
         return $this->morphOne(MediaFile::class, 'mediable')->where('role', 'hero');
+    }
+
+    /**
+     * The article's optional image gallery — shown on the article page
+     * after the Introduction and before the Table of Contents/Editor's
+     * Note. Stored like a section's gallery (media_files, role 'gallery'),
+     * only attached to the article itself instead of a section.
+     *
+     * @return MorphMany<MediaFile, $this>
+     */
+    public function galleryImages(): MorphMany
+    {
+        return $this->morphMany(MediaFile::class, 'mediable')->where('role', 'gallery')->orderBy('sort_order');
     }
 
     /**

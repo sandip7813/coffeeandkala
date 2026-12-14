@@ -228,3 +228,96 @@ test('the featured image shows between the title and the introduction only when 
         ->assertSuccessful()
         ->assertSeeInOrder(['article-title', 'article-hero-media', e($heroImage->large_url), 'id="introduction"'], false);
 });
+
+test('the article gallery shows after the introduction and before the editor\'s note only when it has images', function () {
+    $category = Category::query()->ofType(Category::TYPE_FEATURE)->where('slug', 'on-a-budget')->firstOrFail();
+    $article = Article::factory()->feature()->active()->create(['category_id' => $category->id]);
+    $url = route('features.article', ['category' => 'on-a-budget', 'article' => $article->slug]);
+
+    $this->get($url)->assertSuccessful()->assertDontSee('data-fancybox="article-gallery"', false);
+
+    $galleryImage = MediaFile::factory()->ofType(Article::TYPE_FEATURE)->create([
+        'mediable_type' => Article::class,
+        'mediable_id' => $article->id,
+        'role' => 'gallery',
+        'caption' => 'A gallery caption',
+    ]);
+
+    $this->get($url)
+        ->assertSuccessful()
+        ->assertSeeInOrder(['id="introduction"', 'article-gallery--count-1', 'data-fancybox="article-gallery"', 'src="'.e($galleryImage->large_url).'"', 'Editor&rsquo;s Note'], false);
+});
+
+test('a gallery of 4 or more images keeps the regular thumbnail size', function () {
+    $category = Category::query()->ofType(Category::TYPE_FEATURE)->where('slug', 'on-a-budget')->firstOrFail();
+    $article = Article::factory()->feature()->active()->create(['category_id' => $category->id]);
+
+    $galleryImages = MediaFile::factory()->ofType(Article::TYPE_FEATURE)->count(4)->create([
+        'mediable_type' => Article::class,
+        'mediable_id' => $article->id,
+        'role' => 'gallery',
+    ]);
+
+    $this->get(route('features.article', ['category' => 'on-a-budget', 'article' => $article->slug]))
+        ->assertSuccessful()
+        ->assertDontSee('article-gallery--count-', false)
+        ->assertSee('src="'.e($galleryImages->first()->thumbnail_url).'"', false);
+});
+
+test('a content button link keeps its link, new-tab target and button marker on the frontend', function () {
+    $category = Category::query()->ofType(Category::TYPE_FEATURE)->where('slug', 'on-a-budget')->firstOrFail();
+    $article = Article::factory()->feature()->active()->create(['category_id' => $category->id]);
+    ArticleSection::create([
+        'article_id' => $article->id,
+        'sort_order' => 0,
+        'title' => 'A Section With A Button',
+        'media_type' => null,
+        'content' => '<p><a href="https://example.com/book" class="ql-button-link" target="_blank" rel="noopener noreferrer" data-content-button="">Book a table</a></p>',
+        'is_active' => true,
+    ]);
+
+    $this->get(route('features.article', ['category' => 'on-a-budget', 'article' => $article->slug]))
+        ->assertSuccessful()
+        ->assertSee('<a href="https://example.com/book" target="_blank" rel="noopener noreferrer" data-content-button="">Book a table</a>', false)
+        ->assertDontSee('ql-button-link', false);
+});
+
+test('a section\'s booking/visit links show as new-tab buttons in their own box after the section content', function () {
+    $category = Category::query()->ofType(Category::TYPE_FEATURE)->where('slug', 'on-a-budget')->firstOrFail();
+    $article = Article::factory()->feature()->active()->create(['category_id' => $category->id]);
+    ArticleSection::create([
+        'article_id' => $article->id,
+        'sort_order' => 0,
+        'title' => 'A Section With Links',
+        'media_type' => null,
+        'content' => '<p>Section body.</p>',
+        'links' => [['label' => 'Book Now', 'url' => 'https://example.com/book']],
+        'is_active' => true,
+    ]);
+
+    $this->get(route('features.article', ['category' => 'on-a-budget', 'article' => $article->slug]))
+        ->assertSuccessful()
+        ->assertSeeInOrder([
+            'Section body.',
+            'class="article-section-links"',
+            '<a href="https://example.com/book" target="_blank" rel="noopener noreferrer" class="article-section-link-button">Book Now</a>',
+        ], false);
+});
+
+test('a content highlight box keeps its box markers on the frontend', function () {
+    $category = Category::query()->ofType(Category::TYPE_FEATURE)->where('slug', 'on-a-budget')->firstOrFail();
+    $article = Article::factory()->feature()->active()->create(['category_id' => $category->id]);
+    ArticleSection::create([
+        'article_id' => $article->id,
+        'sort_order' => 0,
+        'title' => 'A Section With A Highlight Box',
+        'media_type' => null,
+        'content' => '<p>Main text.</p><div class="ql-highlight-box" data-highlight-box=""><p class="ql-highlight-line" data-highlight="">Go early.</p><p class="ql-highlight-line" data-highlight="">Book ahead.</p></div>',
+        'is_active' => true,
+    ]);
+
+    $this->get(route('features.article', ['category' => 'on-a-budget', 'article' => $article->slug]))
+        ->assertSuccessful()
+        ->assertSee('<div data-highlight-box=""><p data-highlight="">Go early.</p><p data-highlight="">Book ahead.</p></div>', false)
+        ->assertDontSee('ql-highlight-box', false);
+});

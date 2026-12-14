@@ -167,6 +167,7 @@ abstract class AbstractArticleController extends Controller
             }
 
             $syncArticleSections->handle($article, $data['sections'] ?? [], $data['faqs'] ?? [], $user);
+            $syncArticleSections->syncArticleGallery($article, $data['gallery'] ?? [], $user);
 
             return $article;
         });
@@ -197,7 +198,7 @@ abstract class AbstractArticleController extends Controller
      */
     private function editViewData(Article $article): array
     {
-        $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'heroImage');
+        $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'heroImage', 'galleryImages');
 
         $categories = Category::query()->ofType($this->categoryType())->active()->ordered()->get();
 
@@ -308,6 +309,7 @@ abstract class AbstractArticleController extends Controller
             }
 
             $syncArticleSections->handle($article, $data['sections'] ?? [], $data['faqs'] ?? [], $user);
+            $syncArticleSections->syncArticleGallery($article, $data['gallery'] ?? [], $user);
 
             $article->meta()->firstOrCreate([])->update([
                 'title' => $data['meta_title'] ?? null,
@@ -464,11 +466,12 @@ abstract class AbstractArticleController extends Controller
 
         abort_unless(auth()->user()?->can("delete-{$this->type()}"), 403);
 
-        $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'featuredImage', 'heroImage');
+        $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'featuredImage', 'heroImage', 'galleryImages');
 
         DB::transaction(function () use ($article, $storeMediaFile) {
             $images = collect([$article->featuredImage, $article->heroImage])
                 ->merge($article->sections->flatMap(fn ($section) => [$section->image, $section->videoCompanionImage])->filter())
+                ->merge($article->galleryImages)
                 ->merge($article->sections->flatMap(fn ($section) => $section->galleryImages))
                 ->filter();
 

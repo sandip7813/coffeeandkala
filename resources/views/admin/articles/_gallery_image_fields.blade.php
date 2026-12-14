@@ -4,11 +4,15 @@
     admin-articles.js when adding a slot), $type ('features'|'journals', for
     upload format/size limits), and optional $galleryImage (MediaFile) when
     rendering an existing gallery image on the edit form.
+
+    For the article's own gallery (not a section's), pass $galleryField
+    ('gallery') instead of $sectionIndex.
 --}}
 @php
     $galleryImage ??= null;
-    $namePrefix = "sections[{$sectionIndex}][gallery][{$slotIndex}]";
-    $oldPrefix = "sections.{$sectionIndex}.gallery.{$slotIndex}";
+    $galleryField ??= "sections[{$sectionIndex}][gallery]";
+    $namePrefix = "{$galleryField}[{$slotIndex}]";
+    $oldPrefix = str_replace(['][', '[', ']'], ['.', '.', ''], $namePrefix);
     $maxSizeKb = config("media.{$type}.max_size_kb");
     $formats = implode(',', config("media.{$type}.formats"));
 @endphp

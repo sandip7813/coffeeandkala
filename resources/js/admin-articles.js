@@ -15,6 +15,14 @@
 //    Author's Note on the Essentials tab.
 //  - drag-and-drop section reordering (edit form only) via its drag handle,
 //    saved instantly.
+//  - a "clear" button beside every image file field, shown once a valid
+//    image is picked, which empties the field after a confirmation.
+//  - a "Button" tool on each section's Content editor, turning text into a
+//    call-to-action button link that opens in a new tab.
+//  - a "Highlight box" tool on each section's Content editor, setting lines
+//    apart in a tinted box for supplementary information.
+//  - a "Source" tool on every editor, switching it to an editable view of
+//    its HTML and back.
 
 import Quill from 'quill';
 import 'quill/dist/quill.snow.css';
@@ -95,6 +103,315 @@ async function confirmRemoval(itemLabel) {
 
 // --- Quill --------------------------------------------------------------
 
+// A "button link" — a link styled as a call-to-action button on the
+// frontend, always opening in a new tab. Its URL is sanitised exactly like
+// Quill's own links, but it's a separate inline format (not a Link
+// subclass) so Snow's link tooltip never pops up over it. Inside the
+// editor it's told apart by its class; the frontend strips every class
+// from admin content (see HtmlSanitizer), so it also carries
+// data-content-button, which survives and is what the frontend styles
+// (article.css).
+const Inline = Quill.import('blots/inline');
+const Link = Quill.import('formats/link');
+
+class ButtonLink extends Inline {
+    static blotName = 'buttonLink';
+    static tagName = 'A';
+    static className = 'ql-button-link';
+
+    static create(value) {
+        const node = super.create(value);
+        node.setAttribute('href', Link.sanitize(value));
+        node.setAttribute('target', '_blank');
+        node.setAttribute('rel', 'noopener noreferrer');
+        node.setAttribute('data-content-button', '');
+        return node;
+    }
+
+    static formats(domNode) {
+        return domNode.getAttribute('href');
+    }
+
+    format(name, value) {
+        if (name === this.statics.blotName && value) {
+            this.domNode.setAttribute('href', Link.sanitize(value));
+        } else {
+            super.format(name, value);
+        }
+    }
+}
+
+Quill.register(ButtonLink, true);
+
+// The toolbar icon for it: a rounded button with a ↗ ("opens in a new
+// tab"), drawn in Quill's own line style.
+Quill.import('ui/icons').buttonLink =
+    '<svg viewBox="0 0 18 18"><rect class="ql-stroke" style="stroke-width:1.5" x="1.5" y="5" width="15" height="8" rx="4"></rect><line class="ql-stroke" x1="5" x2="8.5" y1="9" y2="9"></line><polyline class="ql-stroke" style="stroke-width:1.5" points="11 7.25 13.25 7.25 13.25 9.5"></polyline><line class="ql-stroke" style="stroke-width:1.5" x1="10.75" x2="13.25" y1="10.25" y2="7.25"></line></svg>';
+
+// A "highlight box" — one or more lines set apart from the main text in a
+// tinted box, for supplementary information. Built like Quill's own lists:
+// each line is a block (a <p data-highlight>) and Quill wraps consecutive
+// highlighted lines in one container (a <div data-highlight-box>), so a box
+// can hold several paragraphs with any inline formatting. Classes tell them
+// apart inside the editor; the data- attributes survive the frontend's
+// class stripping (HtmlSanitizer) and are what article.css styles.
+const Block = Quill.import('blots/block');
+const Container = Quill.import('blots/container');
+
+class HighlightBox extends Container {
+    static blotName = 'highlight-box';
+    static tagName = 'DIV';
+    static className = 'ql-highlight-box';
+
+    static create(value) {
+        const node = super.create(value);
+        node.setAttribute('data-highlight-box', '');
+        return node;
+    }
+}
+
+class HighlightLine extends Block {
+    static blotName = 'highlight';
+    static tagName = 'P';
+    static className = 'ql-highlight-line';
+
+    static create() {
+        const node = super.create();
+        node.setAttribute('data-highlight', '');
+        return node;
+    }
+
+    static formats(domNode) {
+        return domNode.hasAttribute('data-highlight') ? true : undefined;
+    }
+
+    static register() {
+        Quill.register(HighlightBox);
+    }
+}
+
+HighlightBox.allowedChildren = [HighlightLine];
+HighlightLine.requiredContainer = HighlightBox;
+
+Quill.register(HighlightLine, true);
+
+// The toolbar icon for it: a framed card with a side bar and lines of
+// text — like the box itself — drawn in Quill's own line style.
+Quill.import('ui/icons').highlight =
+    '<svg viewBox="0 0 18 18"><rect class="ql-stroke" style="stroke-width:1.5" x="2.5" y="3.5" width="13" height="11" rx="2"></rect><line class="ql-stroke" x1="5.5" x2="5.5" y1="6.5" y2="11.5"></line><line class="ql-stroke" x1="8.5" x2="12.5" y1="7" y2="7"></line><line class="ql-stroke" x1="8.5" x2="11" y1="11" y2="11"></line></svg>';
+
+/**
+ * Toolbar handler for the Highlight box tool — a plain toggle, like the
+ * list buttons: the selected lines (or the cursor's line) go into a box,
+ * or come back out when they're already in one.
+ */
+function handleHighlightTool() {
+    const quill = this.quill;
+    const range = quill.getSelection(true);
+    const isHighlighted = Boolean(quill.getFormat(range).highlight);
+
+    quill.formatLine(range.index, range.length, 'highlight', !isHighlighted, 'user');
+}
+
+// Like leaving a list: Enter on an empty line at the end of a box takes
+// that line back out of the box, so writing can carry on below it.
+const HIGHLIGHT_KEYBOARD_BINDINGS = {
+    'highlight empty enter': {
+        key: 'Enter',
+        collapsed: true,
+        format: ['highlight'],
+        empty: true,
+        handler(range) {
+            this.quill.formatLine(range.index, 1, 'highlight', false, 'user');
+            return false;
+        },
+    },
+};
+
+// Quill's default Snow toolbar, plus the Button tool for Content editors.
+const DEFAULT_TOOLBAR = [
+    [{ header: ['1', '2', '3', false] }],
+    ['bold', 'italic', 'underline', 'link'],
+    [{ list: 'ordered' }, { list: 'bullet' }],
+    ['clean'],
+    ['source'],
+];
+
+const CONTENT_TOOLBAR = [...DEFAULT_TOOLBAR.slice(0, 3), ['buttonLink', 'highlight'], ['clean'], ['source']];
+
+// --- Source (HTML) view ------------------------------------------------------
+// Every editor's "Source" tool swaps it for a plain textarea showing its
+// HTML, and back. What's typed there is fed straight back through Quill
+// (as it would be on paste) rather than saved as-is — so the field always
+// holds the same clean markup the editor itself produces, and anything
+// Quill has no format for (tables, inline styles, scripts…) is dropped
+// rather than reaching the page.
+
+// The toolbar icon for it: "</>", drawn in Quill's own line style.
+Quill.import('ui/icons').source =
+    '<svg viewBox="0 0 18 18"><polyline class="ql-stroke" style="stroke-width:1.5" points="5.5 5 2 9 5.5 13"></polyline><polyline class="ql-stroke" style="stroke-width:1.5" points="12.5 5 16 9 12.5 13"></polyline><line class="ql-stroke" style="stroke-width:1.5" x1="10.25" x2="7.75" y1="4" y2="14"></line></svg>';
+
+/**
+ * The editor's HTML, one block per line so it's readable in the Source
+ * view (Quill itself writes it all on one line).
+ */
+function readableHtml(html) {
+    if (html === '<p><br></p>') {
+        return '';
+    }
+
+    return html
+        .replace(/(<\/(?:p|h[1-6]|li|ol|ul|div|blockquote|pre)>)/g, '$1\n')
+        .replace(/(<(?:ol|ul|div)\b[^>]*>)/g, '$1\n')
+        .trim();
+}
+
+/**
+ * Toolbar handler for the Source tool: opens the HTML view, or — when it's
+ * already open — closes it, back to the normal editor.
+ */
+function handleSourceTool() {
+    const quill = this.quill;
+    const toolbar = this.container;
+    const editorContainer = quill.container;
+    const sourceButton = toolbar.querySelector('.ql-source');
+
+    if (quill.sourceTextarea) {
+        quill.sourceTextarea.remove();
+        quill.sourceTextarea = null;
+        editorContainer.style.display = '';
+        toolbar.classList.remove('ql-source-mode');
+        sourceButton?.classList.remove('ql-active');
+        quill.focus();
+        return;
+    }
+
+    const textarea = document.createElement('textarea');
+    textarea.className = 'form-control ql-source-editor';
+    textarea.spellcheck = false;
+    textarea.setAttribute('aria-label', 'HTML source');
+    textarea.value = readableHtml(quill.root.innerHTML);
+    textarea.style.minHeight = `${Math.max(editorContainer.offsetHeight, 150)}px`;
+
+    // Typing here updates the editor as you go (silently converted through
+    // Quill), so a save or preview straight from the Source view still
+    // sends the latest content.
+    textarea.addEventListener('input', () => {
+        quill.updatingFromSource = true;
+        quill.setContents(quill.clipboard.convert({ html: textarea.value }), 'user');
+        quill.updatingFromSource = false;
+    });
+
+    editorContainer.after(textarea);
+    editorContainer.style.display = 'none';
+    toolbar.classList.add('ql-source-mode');
+    sourceButton?.classList.add('ql-active');
+    quill.sourceTextarea = textarea;
+    textarea.focus();
+}
+
+function escapeAttribute(value) {
+    return String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+}
+
+/**
+ * Asks for the button's text and link. Resolves to {text, url}, to
+ * {remove: true} when an existing button is being turned back into plain
+ * text, or to null when cancelled.
+ */
+async function promptButtonLink({ text = '', url = '', isExisting = false } = {}) {
+    const result = await Swal.fire({
+        title: isExisting ? 'Edit button' : 'Add a button',
+        html: `
+            <div class="text-start">
+                <label for="buttonLinkText" class="form-label">Button text</label>
+                <input id="buttonLinkText" class="form-control mb-3" maxlength="80" value="${escapeAttribute(text)}" placeholder="e.g. Book a table">
+                <label for="buttonLinkUrl" class="form-label">Link</label>
+                <input id="buttonLinkUrl" type="url" class="form-control" value="${escapeAttribute(url)}" placeholder="https://example.com">
+                <p class="form-text mb-0">Opens in a new tab.</p>
+            </div>`,
+        showCancelButton: true,
+        showDenyButton: isExisting,
+        reverseButtons: true,
+        confirmButtonText: isExisting ? 'Update button' : 'Add button',
+        denyButtonText: 'Remove button',
+        cancelButtonText: 'Cancel',
+        buttonsStyling: false,
+        customClass: { ...swalButtonClasses, denyButton: 'btn btn-outline-danger px-3' },
+        focusConfirm: false,
+        didOpen: () => document.getElementById(text ? 'buttonLinkUrl' : 'buttonLinkText')?.focus(),
+        preConfirm: () => {
+            const buttonText = document.getElementById('buttonLinkText').value.trim();
+            const buttonUrl = document.getElementById('buttonLinkUrl').value.trim();
+
+            if (!buttonText) {
+                Swal.showValidationMessage('Enter the button text.');
+                return false;
+            }
+
+            if (!/^(https?:\/\/\S+|mailto:\S+|tel:\S+)$/i.test(buttonUrl)) {
+                Swal.showValidationMessage('Enter a full link starting with https:// (or mailto:/tel:).');
+                return false;
+            }
+
+            return { text: buttonText, url: buttonUrl };
+        },
+    });
+
+    if (result.isDenied) {
+        return { remove: true };
+    }
+
+    return result.isConfirmed ? result.value : null;
+}
+
+/**
+ * Toolbar handler for the Button tool. With text selected, that text
+ * becomes the button; with just a cursor, the button text is typed into
+ * the dialog. With the cursor in an existing button, it edits (or removes)
+ * that whole button.
+ */
+async function handleButtonLinkTool() {
+    const quill = this.quill;
+    const range = quill.getSelection(true);
+
+    let index = range.index;
+    let length = range.length;
+    let url = '';
+
+    const [existing, offset] = quill.scroll.descendant((blot) => blot instanceof ButtonLink, range.index);
+    if (existing) {
+        index = range.index - offset;
+        length = existing.length();
+        url = existing.domNode.getAttribute('href') ?? '';
+    }
+
+    const choice = await promptButtonLink({
+        text: length > 0 ? quill.getText(index, length).trim() : '',
+        url,
+        isExisting: Boolean(existing),
+    });
+
+    if (!choice) {
+        quill.setSelection(range, 'silent');
+        return;
+    }
+
+    if (choice.remove) {
+        quill.formatText(index, length, 'buttonLink', false, 'user');
+        quill.setSelection(index + length, 0, 'user');
+        return;
+    }
+
+    if (length > 0) {
+        quill.deleteText(index, length, 'user');
+    }
+    quill.insertText(index, choice.text, { buttonLink: choice.url }, 'user');
+    quill.setSelection(index + choice.text.length, 0, 'user');
+    // Text typed straight after the button shouldn't become part of it.
+    quill.format('buttonLink', false, 'user');
+}
+
 /**
  * Mounts Quill on a single editor element, syncing its HTML into the
  * paired hidden textarea (the pair shares an immediate parent — see
@@ -111,10 +428,30 @@ function initQuillEditor(editorEl) {
 
     editorEl.dataset.quillReady = '1';
 
+    // Only a section's Content editor offers the Button and Highlight box
+    // tools.
+    const isContentEditor = (editorEl.dataset.quillTarget ?? '').startsWith('sections[');
+
     const quill = new Quill(editorEl, {
         theme: 'snow',
         placeholder: '',
+        modules: isContentEditor
+            ? {
+                toolbar: {
+                    container: CONTENT_TOOLBAR,
+                    handlers: { buttonLink: handleButtonLinkTool, highlight: handleHighlightTool, source: handleSourceTool },
+                },
+                keyboard: { bindings: HIGHLIGHT_KEYBOARD_BINDINGS },
+            }
+            : { toolbar: { container: DEFAULT_TOOLBAR, handlers: { source: handleSourceTool } } },
     });
+
+    const toolbar = quill.getModule('toolbar').container;
+    toolbar.querySelector('.ql-source')?.setAttribute('title', 'Source (edit the HTML)');
+    if (isContentEditor) {
+        toolbar.querySelector('.ql-buttonLink')?.setAttribute('title', 'Button (link, opens in a new tab)');
+        toolbar.querySelector('.ql-highlight')?.setAttribute('title', 'Highlight box (supplementary information)');
+    }
 
     // Kept for the media-type switch guard (below) to blank the editor when
     // a section's media-type choice is abandoned with content still in it.
@@ -122,6 +459,13 @@ function initQuillEditor(editorEl) {
 
     quill.on('text-change', () => {
         input.value = quill.root.innerHTML === '<p><br></p>' ? '' : quill.root.innerHTML;
+
+        // Content changed some other way while the Source view is open
+        // (e.g. a section's media-type switch clearing it) — keep the HTML
+        // view in step.
+        if (quill.sourceTextarea && !quill.updatingFromSource) {
+            quill.sourceTextarea.value = readableHtml(quill.root.innerHTML);
+        }
     });
 }
 
@@ -141,7 +485,9 @@ function formatSize(bytes) {
 }
 
 function validateImageInput(input) {
-    const errorEl = input.parentElement.querySelector('[data-image-error]');
+    // The clear-file button wraps the input in its own input group, so the
+    // error message is a sibling of that group rather than of the input.
+    const errorEl = (input.closest('[data-file-clear-group]')?.parentElement ?? input.parentElement).querySelector('[data-image-error]');
     const maxKb = Number(input.dataset.maxKb || 0);
     const formats = (input.dataset.formats || '').split(',').filter(Boolean);
     const file = input.files && input.files[0];
@@ -170,6 +516,99 @@ function validateImageInput(input) {
         errorEl.classList.add('d-none');
         errorEl.textContent = '';
     }
+}
+
+// --- Clear a picked image -------------------------------------------------
+// A browser file field has no way to un-pick a file, so once a valid image
+// is picked (validateImageInput has already emptied an invalid one by the
+// time this runs), a small "clear" button appears beside the field. It asks
+// for confirmation, then empties the field — only the picked file; an image
+// already saved on the article is untouched. Delegated on the document, so
+// it covers fields added later (sections, gallery slots) and the form
+// re-rendered after an AJAX save, with no per-field wiring.
+
+const FILE_FIELD_SELECTOR = '[data-ajax-form] input[type="file"]';
+
+/**
+ * Shows the clear button when the field holds a file, removes it when it
+ * doesn't. On first use the field is wrapped in a Bootstrap input group so
+ * the button sits flush on its right — the button is removed (not just
+ * hidden) when empty, so the field keeps its normal rounded corners.
+ */
+function syncFileClearButton(input) {
+    const hasFile = Boolean(input.files && input.files.length > 0);
+    let group = input.closest('[data-file-clear-group]');
+
+    if (!hasFile) {
+        group?.querySelector('[data-clear-file]')?.remove();
+        return;
+    }
+
+    if (!group) {
+        group = document.createElement('div');
+        group.className = input.classList.contains('form-control-sm') ? 'input-group input-group-sm' : 'input-group';
+        group.dataset.fileClearGroup = '';
+        // Spacing on the field (e.g. mb-2) belongs on the group now.
+        if (input.classList.contains('mb-2')) {
+            input.classList.remove('mb-2');
+            group.classList.add('mb-2');
+        }
+        input.before(group);
+        group.appendChild(input);
+    }
+
+    if (!group.querySelector('[data-clear-file]')) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-outline-danger';
+        button.title = 'Clear the selected image';
+        button.setAttribute('aria-label', 'Clear the selected image');
+        button.dataset.clearFile = '';
+        button.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+        group.appendChild(button);
+    }
+}
+
+async function confirmClearFile(fileName) {
+    const result = await Swal.fire({
+        title: 'Clear the selected image?',
+        text: `"${fileName}" will be removed from this field. Any image already saved is not affected.`,
+        icon: 'warning',
+        showCancelButton: true,
+        focusCancel: true,
+        reverseButtons: true,
+        confirmButtonText: 'Yes, clear it',
+        cancelButtonText: 'Cancel',
+        buttonsStyling: false,
+        customClass: { ...swalButtonClasses, confirmButton: 'btn btn-danger px-3' },
+    });
+
+    return result.isConfirmed;
+}
+
+function wireFileClearButtons() {
+    document.addEventListener('change', (event) => {
+        if (event.target instanceof HTMLInputElement && event.target.matches(FILE_FIELD_SELECTOR)) {
+            syncFileClearButton(event.target);
+        }
+    });
+
+    document.addEventListener('click', async (event) => {
+        const button = event.target instanceof Element ? event.target.closest('[data-clear-file]') : null;
+        const input = button?.closest('[data-file-clear-group]')?.querySelector('input[type="file"]');
+
+        if (!input || !input.files || input.files.length === 0) {
+            return;
+        }
+
+        if (!(await confirmClearFile(input.files[0].name))) {
+            return;
+        }
+
+        input.value = '';
+        // Lets validateImageInput clear any message and removes the button.
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
 }
 
 // --- Gallery Images: repeatable file+caption slots --------------------------
@@ -251,6 +690,53 @@ function wireGalleryBlock(block) {
             updateGalleryAddButtonState(gallerySlots);
         });
     }
+}
+
+// --- Booking / Visit Links: repeatable label+URL rows per section ----------
+
+function wireSectionLinkRow(row) {
+    row.querySelector('[data-remove-section-link]')?.addEventListener('click', async () => {
+        if (!(await confirmRemoval('link'))) {
+            return;
+        }
+        row.remove();
+    });
+}
+
+/**
+ * Wires one section's "Booking / Visit Links" box: rows are added from its
+ * <template> (same slide-down as gallery slots), as many as needed, and
+ * each can be removed after a confirmation.
+ */
+function wireSectionLinksBlock(block) {
+    const rows = block.querySelector('[data-section-link-rows]');
+    const template = block.querySelector('template[data-section-link-template]');
+    const addButton = block.querySelector('[data-add-section-link]');
+
+    if (!rows) {
+        return;
+    }
+
+    rows.querySelectorAll('[data-section-link]').forEach((row) => wireSectionLinkRow(row));
+
+    addButton?.addEventListener('click', () => {
+        if (!template) {
+            return;
+        }
+        // Any index unused within this section works — the row count only
+        // grows between removals, so use the highest existing index + 1.
+        const usedIndexes = Array.from(rows.querySelectorAll('[name$="[label]"]'))
+            .map((input) => Number(input.name.match(/\[links\]\[(\d+)\]/)?.[1] ?? -1));
+        const index = usedIndexes.length ? Math.max(...usedIndexes) + 1 : 0;
+
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = template.innerHTML.replaceAll('__LINK__', String(index)).trim();
+        const row = wrapper.firstElementChild;
+        rows.appendChild(row);
+        wireSectionLinkRow(row);
+        slideIn(row);
+        row.querySelector('input')?.focus();
+    });
 }
 
 // --- Media-type toggle (Image / Video / Gallery) ----------------------------
@@ -464,6 +950,7 @@ function wireSectionBlock(block) {
     wireMediaTypeGuard(block);
     wireGalleryBlock(block);
     wireSectionActiveToggle(block);
+    block.querySelectorAll('[data-section-links]').forEach(wireSectionLinksBlock);
 
     // Section Image / Video Companion Image single-file inputs (the
     // gallery's own per-slot inputs are wired inside wireGalleryBlock).
@@ -1032,6 +1519,7 @@ function clearFieldsWithin(el) {
     });
     el.querySelectorAll('input[type="file"]').forEach((field) => {
         field.value = '';
+        syncFileClearButton(field);
     });
     el.querySelectorAll('input[type="checkbox"]').forEach((field) => {
         field.checked = false;
@@ -1120,6 +1608,19 @@ function wireArticleFormContents(form) {
     const essentialsTab = form.querySelector('#tab-essentials');
     if (essentialsTab) {
         wireQuillEditor(essentialsTab);
+
+        // Featured Image / Introduction Image (the article gallery's slot
+        // fields are wired by wireGalleryBlock below).
+        essentialsTab.querySelectorAll('input[name="hero_image"], input[name="featured_image"]').forEach((input) => {
+            input.addEventListener('change', () => validateImageInput(input));
+        });
+    }
+
+    // The article's own optional Image Gallery (Essentials tab) reuses the
+    // section Gallery Images slots/rules as-is.
+    const articleGallery = form.querySelector('[data-article-gallery]');
+    if (articleGallery) {
+        wireGalleryBlock(articleGallery);
     }
 
     const sectionsContainer = form.querySelector('#article-sections');
@@ -1175,6 +1676,7 @@ function wireArticleFormContents(form) {
 document.addEventListener('DOMContentLoaded', () => {
     const articleForm = document.querySelector('[data-ajax-form]');
     if (articleForm) {
+        wireFileClearButtons();
         wireArticleFormContents(articleForm);
         wireAjaxForm(articleForm);
     }

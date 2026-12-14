@@ -53,6 +53,13 @@ abstract class UpdateArticleRequest extends FormRequest
             // Optional — shown between the title and the Introduction.
             'hero_image' => ['nullable', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
             'remove_hero_image' => ['nullable', 'boolean'],
+            // Optional article gallery, shown after the Introduction — like
+            // a section's gallery, its total isn't capped, only new uploads
+            // per save (see withValidator()).
+            'gallery' => ['nullable', 'array'],
+            'gallery.*.id' => ['nullable', 'integer', 'exists:media_files,id'],
+            'gallery.*.image' => ['nullable', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
+            'gallery.*.caption' => ['nullable', 'string', 'max:255'],
             'editors_note' => ['required', 'string'],
             'authors_note' => ['required', 'string'],
 
@@ -65,6 +72,10 @@ abstract class UpdateArticleRequest extends FormRequest
             'sections.*.media_type' => ['nullable', 'in:image,video,gallery'],
             'sections.*.is_active' => ['nullable', 'boolean'],
             'sections.*.content' => ['nullable', 'string'],
+            // Optional booking/visit links, each a label + http(s) URL.
+            'sections.*.links' => ['nullable', 'array'],
+            'sections.*.links.*.label' => ['nullable', 'string', 'max:60', 'required_with:sections.*.links.*.url'],
+            'sections.*.links.*.url' => ['nullable', 'string', 'max:2048', 'url:http,https', 'required_with:sections.*.links.*.label'],
             'sections.*.image_position' => ['nullable', 'in:left,right,center'],
             'sections.*.content_position' => ['nullable', 'in:beside,standalone'],
             'sections.*.image' => ['nullable', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
@@ -109,13 +120,22 @@ abstract class UpdateArticleRequest extends FormRequest
     }
 
     /**
-     * Caps new gallery uploads at 4 per edit, without limiting the
-     * section's total gallery size — an already-large gallery just can't
-     * grow by more than 4 images in a single save.
+     * Caps new gallery uploads at 4 per edit (for each section's gallery
+     * and the article's own gallery), without limiting a gallery's total
+     * size — an already-large gallery just can't grow by more than 4
+     * images in a single save.
      */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            $newArticleGallerySlotCount = collect($this->input('gallery', []))
+                ->filter(fn (mixed $slot): bool => is_array($slot) && empty($slot['id']))
+                ->count();
+
+            if ($newArticleGallerySlotCount > 4) {
+                $validator->errors()->add('gallery', __('You can upload at most 4 new gallery images per edit.'));
+            }
+
             foreach ($this->input('sections', []) as $index => $section) {
                 $newSlotCount = collect($section['gallery'] ?? [])
                     ->filter(fn (array $slot): bool => empty($slot['id']))

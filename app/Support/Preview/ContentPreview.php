@@ -10,6 +10,7 @@ use App\Models\MediaFile;
 use App\Models\Meta;
 use App\Models\Poem;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 
 /**
  * Builds the in-memory Article/Poem an admin preview renders — either the
@@ -23,7 +24,7 @@ class ContentPreview
 {
     public static function savedArticle(Article $article): Article
     {
-        return $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'heroImage', 'category', 'meta');
+        return $article->load('sections.image', 'sections.galleryImages', 'sections.videoCompanionImage', 'faqs', 'featuredImage', 'heroImage', 'galleryImages', 'category', 'meta');
     }
 
     /**
@@ -58,6 +59,7 @@ class ContentPreview
         $article->setRelation('featuredImage', PreviewUploads::store($data['featured_image'] ?? null, $type) ?? $base?->featuredImage);
         $article->setRelation('heroImage', PreviewUploads::store($data['hero_image'] ?? null, $type)
             ?? (empty($data['remove_hero_image']) ? $base?->heroImage : null));
+        $article->setRelation('galleryImages', self::gallery($data['gallery'] ?? [], $base?->galleryImages, $type));
         $article->setRelation('sections', self::sectionsFromForm($data['sections'] ?? [], $type, $base));
         $article->setRelation('faqs', new Collection(
             collect($data['faqs'] ?? [])
@@ -143,6 +145,7 @@ class ContentPreview
                     'subtitle_level' => ArticleSection::headingLevel($data['subtitle_level'] ?? null, ArticleSection::DEFAULT_SUBTITLE_LEVEL),
                     'media_type' => $data['media_type'] ?? null,
                     'content' => $data['content'] ?? null,
+                    'links' => ArticleSection::normalizeLinks($data['links'] ?? null),
                     'image_position' => $data['image_position'] ?? 'none',
                     'content_position' => $data['content_position'] ?? null,
                     'youtube_url' => $data['youtube_url'] ?? null,
@@ -159,7 +162,7 @@ class ContentPreview
                 $section->setRelation('videoCompanionImage', self::singleImage(
                     $data['video_companion_image'] ?? null, $saved?->videoCompanionImage, $data['video_companion_image_caption'] ?? '', ! empty($data['remove_video_companion_image']), $type,
                 ));
-                $section->setRelation('galleryImages', self::gallery($data['gallery'] ?? [], $saved, $type));
+                $section->setRelation('galleryImages', self::gallery($data['gallery'] ?? [], $saved?->galleryImages, $type));
 
                 return $section;
             });
@@ -179,12 +182,15 @@ class ContentPreview
     }
 
     /**
+     * A section's or the article's gallery, from its form slots.
+     *
      * @param  mixed  $slots
+     * @param  SupportCollection<int, MediaFile>|null  $savedGallery
      * @return Collection<int, MediaFile>
      */
-    private static function gallery($slots, ?ArticleSection $saved, string $type): Collection
+    private static function gallery($slots, ?SupportCollection $savedGallery, string $type): Collection
     {
-        $savedImages = $saved?->galleryImages->keyBy('id') ?? collect();
+        $savedImages = $savedGallery?->keyBy('id') ?? collect();
 
         $images = collect(is_array($slots) ? $slots : [])
             ->filter(fn ($slot): bool => is_array($slot))

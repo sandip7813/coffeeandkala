@@ -61,6 +61,28 @@
                 </div>
             </div>
 
+            {{-- Optional article gallery — after the Introduction, before
+                 the Table of Contents/Editor's Note. Same thumbnail grid as
+                 a section's gallery. Fewer images show larger (1 → 60% of the
+                 screen, 2 and 3 a step down each); 4 or more keep the
+                 regular thumbnail size. The larger tiles use the large copy,
+                 since the thumbnail would look soft at that size. --}}
+            @if (! empty($content['gallery']))
+                @php
+                    $galleryCount = count($content['gallery']);
+                    $galleryUsesLargeImages = $galleryCount < 4;
+                @endphp
+                <div class="article-band">
+                    <div @class(['article-section-gallery', 'article-gallery', 'article-gallery--count-'.$galleryCount => $galleryUsesLargeImages]) aria-label="Image gallery">
+                        @foreach ($content['gallery'] as $galleryImage)
+                            <a href="{{ $galleryImage['image'] }}" data-fancybox="article-gallery" data-caption="{{ $galleryImage['caption'] }}" class="article-section-gallery-item">
+                                <img src="{{ $galleryUsesLargeImages ? $galleryImage['image'] : $galleryImage['thumb'] }}" alt="" loading="lazy">
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             {{-- Two real grid columns: column 1 carries the Table of
                  Contents and Editor's Note, left aligned. Column 2 is the
                  Explore the Sections / Recently Published panel, and can

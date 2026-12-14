@@ -22,6 +22,7 @@ class ArticleContentBuilder
     /**
      * @return array{
      *     intro: string,
+     *     gallery: list<array{image: ?string, thumb: ?string, caption: ?string}>,
      *     toc: list<array{id: string, label: string, depth: int}>,
      *     editors_note: array{body: string},
      *     sections: list<array<string, mixed>>,
@@ -39,6 +40,12 @@ class ArticleContentBuilder
 
         return [
             'intro' => HtmlSanitizer::stripPresentationalMarkup($article->introduction),
+            // The article's own optional gallery, shown after the Introduction.
+            'gallery' => $article->galleryImages->map(fn ($media): array => [
+                'image' => $media->large_url,
+                'thumb' => $media->thumbnail_url,
+                'caption' => $media->caption,
+            ])->values()->all(),
             'toc' => self::buildToc($article, $sections),
             'editors_note' => ['body' => HtmlSanitizer::stripPresentationalMarkup($article->editors_note)],
             'sections' => $sections,
@@ -71,6 +78,9 @@ class ArticleContentBuilder
             'image_position' => $section->image_position,
             'content_position' => $section->content_position,
             'content_html' => HtmlSanitizer::stripPresentationalMarkup($section->content),
+            // Booking/visit links, shown as buttons in their own box at the
+            // end of the section.
+            'links' => $section->links ?? [],
             // Left/right sections show the smaller thumbnail (it sits
             // beside the text, so it never needs to be large); a
             // center/standalone section shows the full large copy.

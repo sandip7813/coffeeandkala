@@ -880,3 +880,145 @@ test('deleting an article also deletes its featured image', function () {
     $this->assertDatabaseMissing('media_files', ['id' => $heroImage->id]);
     Storage::disk('public')->assertMissing($heroImage->original_path);
 });
+
+test('the article image gallery is optional, and stores each image with its caption in order', function () {
+    $user = userWithPermission(['view-features', 'create-features']);
+    $category = Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $this->actingAs($user)
+        ->post(route('admin.features.store'), validFeatureArticlePayload($category->id, ['title' => 'Without Gallery']))
+        ->assertSessionHasNoErrors();
+
+    expect(Article::where('title', 'Without Gallery')->firstOrFail()->galleryImages)->toBeEmpty();
+
+    $this->actingAs($user)->post(route('admin.features.store'), validFeatureArticlePayload($category->id, [
+        'title' => 'With Gallery',
+        'gallery' => [
+            ['image' => UploadedFile::fake()->image('one.jpg'), 'caption' => 'First caption'],
+            ['image' => UploadedFile::fake()->image('two.jpg'), 'caption' => 'Second caption'],
+        ],
+    ]))->assertSessionHasNoErrors();
+
+    $article = Article::where('title', 'With Gallery')->firstOrFail();
+
+    expect($article->galleryImages->pluck('caption')->all())->toBe(['First caption', 'Second caption']);
+});
+
+test('at most 4 article gallery images can be added in one save', function () {
+    $user = userWithPermission(['view-features', 'create-features']);
+    $category = Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $gallery = collect(range(1, 5))->map(fn (int $number): array => ['image' => UploadedFile::fake()->image("{$number}.jpg")])->all();
+
+    $this->actingAs($user)
+        ->post(route('admin.features.store'), validFeatureArticlePayload($category->id, ['gallery' => $gallery]))
+        ->assertSessionHasErrors('gallery');
+});
+
+test('editing an article can update, add and remove its gallery images', function () {
+    $user = userWithPermission(['view-features', 'create-features', 'edit-features']);
+    $category = Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $this->actingAs($user)->post(route('admin.features.store'), validFeatureArticlePayload($category->id, [
+        'gallery' => [
+            ['image' => UploadedFile::fake()->image('kept.jpg'), 'caption' => 'Kept'],
+            ['image' => UploadedFile::fake()->image('removed.jpg'), 'caption' => 'Removed'],
+        ],
+    ]));
+    $article = Article::where('title', 'Letters from the Coast')->firstOrFail();
+    [$kept, $removed] = $article->galleryImages->all();
+
+    $payload = validFeatureArticlePayload($category->id, [
+        'sections' => [],
+        'gallery' => [
+            ['id' => $kept->id, 'caption' => 'Kept, recaptioned'],
+            ['image' => UploadedFile::fake()->image('new.jpg'), 'caption' => 'Added'],
+        ],
+    ]);
+    unset($payload['featured_image']);
+
+    $this->actingAs($user)->put(route('admin.features.update', $article), $payload)->assertSessionHasNoErrors();
+
+    $gallery = $article->galleryImages()->get();
+    expect($gallery->pluck('caption')->all())->toBe(['Kept, recaptioned', 'Added'])
+        ->and($gallery->first()->id)->toBe($kept->id);
+    $this->assertDatabaseMissing('media_files', ['id' => $removed->id]);
+    Storage::disk('public')->assertMissing($removed->original_path);
+});
+
+test('deleting an article also deletes its gallery images', function () {
+    $user = userWithPermission(['view-features', 'create-features', 'delete-features']);
+    $category = Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $this->actingAs($user)->post(route('admin.features.store'), validFeatureArticlePayload($category->id, [
+        'gallery' => [['image' => UploadedFile::fake()->image('gallery.jpg')]],
+    ]));
+    $article = Article::where('title', 'Letters from the Coast')->firstOrFail();
+    $galleryImage = $article->galleryImages()->firstOrFail();
+
+    $this->actingAs($user)->delete(route('admin.features.destroy', $article));
+
+    $this->assertDatabaseMissing('media_files', ['id' => $galleryImage->id]);
+    Storage::disk('public')->assertMissing($galleryImage->original_path);
+});
+
+test('the article form shows the Image Gallery with a note on where it is displayed', function () {
+    $user = userWithPermission(['view-features', 'create-features']);
+    Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $this->actingAs($user)
+        ->get(route('admin.features.create'))
+        ->assertOk()
+        ->assertSee('Image Gallery')
+        ->assertSee('Shown on the article page after the Introduction and before the Editor&#039;s Note.', false)
+        ->assertSee('name="gallery[__SLOT__][image]"', false);
+});
+
+test('a section can carry booking/visit links, with blank rows dropped', function () {
+    $user = userWithPermission(['view-features', 'create-features']);
+    $category = Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $payload = validFeatureArticlePayload($category->id);
+    $payload['sections'][0]['links'] = [
+        ['label' => 'Book Now', 'url' => 'https://example.com/book'],
+        ['label' => '', 'url' => ''],
+        ['label' => 'Visit Website', 'url' => 'https://example.com'],
+    ];
+
+    $this->actingAs($user)->post(route('admin.features.store'), $payload)->assertSessionHasNoErrors();
+
+    $section = Article::where('title', 'Letters from the Coast')->firstOrFail()->sections()->firstOrFail();
+
+    expect($section->links)->toBe([
+        ['label' => 'Book Now', 'url' => 'https://example.com/book'],
+        ['label' => 'Visit Website', 'url' => 'https://example.com'],
+    ]);
+});
+
+test('a section link needs both a label and an http(s) url', function () {
+    $user = userWithPermission(['view-features', 'create-features']);
+    $category = Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $payload = validFeatureArticlePayload($category->id);
+    $payload['sections'][0]['links'] = [
+        ['label' => 'Book Now', 'url' => ''],
+        ['label' => '', 'url' => 'https://example.com'],
+        ['label' => 'Sneaky', 'url' => 'javascript:alert(1)'],
+    ];
+
+    $this->actingAs($user)
+        ->post(route('admin.features.store'), $payload)
+        ->assertSessionHasErrors(['sections.0.links.0.url', 'sections.0.links.1.label', 'sections.0.links.2.url']);
+});
+
+test('the section form shows the Booking / Visit Links box with a note on where it is displayed', function () {
+    $user = userWithPermission(['view-features', 'create-features']);
+    Category::factory()->create(['type' => Category::TYPE_FEATURE]);
+
+    $this->actingAs($user)
+        ->get(route('admin.features.create'))
+        ->assertOk()
+        ->assertSee('Booking / Visit Links')
+        ->assertSee('Shown as buttons in a separate box at the end of this section, each opening in a new tab.')
+        ->assertSee('name="sections[__INDEX__][links][__LINK__][url]"', false);
+});

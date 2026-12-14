@@ -46,6 +46,10 @@ abstract class StoreArticleRequest extends FormRequest
             'featured_image' => ['required', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
             // Optional — shown between the title and the Introduction.
             'hero_image' => ['nullable', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
+            // Optional article gallery, shown after the Introduction.
+            'gallery' => ['nullable', 'array', 'max:4'],
+            'gallery.*.image' => ['nullable', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
+            'gallery.*.caption' => ['nullable', 'string', 'max:255'],
             'editors_note' => ['required', 'string'],
             'authors_note' => ['required', 'string'],
 
@@ -57,6 +61,10 @@ abstract class StoreArticleRequest extends FormRequest
             'sections.*.media_type' => ['nullable', 'in:image,video,gallery'],
             'sections.*.is_active' => ['nullable', 'boolean'],
             'sections.*.content' => ['nullable', 'string'],
+            // Optional booking/visit links, each a label + http(s) URL.
+            'sections.*.links' => ['nullable', 'array'],
+            'sections.*.links.*.label' => ['nullable', 'string', 'max:60', 'required_with:sections.*.links.*.url'],
+            'sections.*.links.*.url' => ['nullable', 'string', 'max:2048', 'url:http,https', 'required_with:sections.*.links.*.label'],
             'sections.*.image_position' => ['nullable', 'in:left,right,center'],
             'sections.*.content_position' => ['nullable', 'in:beside,standalone'],
             'sections.*.image' => ['nullable', 'image', "mimes:{$formats}", "max:{$maxSizeKb}"],
@@ -85,6 +93,7 @@ abstract class StoreArticleRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'gallery.max' => __('You can upload at most 4 new gallery images per edit.'),
             'sections.*.gallery.max' => __('You can upload at most 4 new gallery images per edit.'),
             'slug.regex' => __('The slug may only contain lowercase letters, numbers, and single hyphens between words (e.g. "the-weight-of-rain").'),
         ];
