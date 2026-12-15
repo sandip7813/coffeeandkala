@@ -879,8 +879,8 @@
 }
 
 /* A section's booking/visit links ("Book Now", "Visit Website", …) — a
-   box of their own after the section's text and media, framed like the
-   page's other cards (TOC, Editor's Note), spanning the section's full
+   row of their own after the section's text and media (no background or
+   border — just the buttons), spanning the section's full
    width even when the section itself is a two-column grid. The buttons
    share the content Button tool's style below. */
 .article-section-links {
@@ -890,10 +890,6 @@
     justify-content: center;
     gap: 12px 14px;
     margin-top: clamp(20px, 2.6vw, 28px);
-    padding: clamp(16px, 2.2vw, 22px) clamp(18px, 2.6vw, 28px);
-    background: color-mix(in srgb, var(--art-wall) 70%, transparent);
-    border: 1px solid color-mix(in srgb, var(--art-ink) 12%, transparent);
-    border-radius: 10px;
 }
 
 .article-section-links .article-section-link-button {
